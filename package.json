@@ -13,9 +13,11 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite --host 127.0.0.1",
     "test:e2e": "npm run build && playwright test",
-    "build:core": "tsc -p tsconfig.build.json"
+    "build:core": "tsc -p tsconfig.build.json",
+    "build:edge": "tsc -p tsconfig.edge.json"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

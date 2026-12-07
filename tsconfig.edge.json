@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "supabase/functions/_shared/generated", "declaration": false },
+  "include": ["src/index.ts", "src/core/**/*.ts", "src/cloud/auth.ts", "src/cloud/validation.ts", "src/cloud/api.ts"]
+}

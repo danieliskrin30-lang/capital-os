@@ -28,7 +28,7 @@ function restoreForm(ctx: Context, encrypted: boolean) {
     onSubmit={async form => {
       const file = await fileText(form.get('file'));
       const data = encrypted ? await decryptBackup(file, String(form.get('password') ?? '')) : restoreSnapshot(file);
-      await ctx.mutate(() => data); ctx.close(); ctx.notify('Данные восстановлены');
+      await ctx.mutate(() => data, 'restore'); ctx.close(); ctx.notify('Данные восстановлены');
     }}>
     <Field title="Файл"><input name="file" type="file" required accept={encrypted ? '.capitalos' : '.json,application/json'}/></Field>
     {encrypted && <Field title="Пароль копии"><input name="password" type="password" required autoComplete="off"/></Field>}

@@ -1,11 +1,12 @@
 import { empty, synthetic } from './data.js';
 import type { Profile } from './data.js';
 import type { FinancialSnapshot } from '../index.js';
+import type { OutboxItem } from '../cloud/sync.js';
 export type GoalCover = { type: 'theme'; theme: 'dawn' | 'lake' } | { type: 'local'; url: string };
 
-export type Workspace = { version: number; name: string; data: FinancialSnapshot; goalCovers?: Record<string, GoalCover | null> };
-export function repository(profile: Profile, factory: IDBFactory = indexedDB, prefix = 'capital-os') {
-  const initial = (): Workspace => ({ version: 0, name: '', data: profile === 'demo' ? synthetic() : empty() });
+export type Workspace = { version: number; name: string; data: FinancialSnapshot; goalCovers?: Record<string, GoalCover | null>; cloud?: { revision:number; pending:readonly OutboxItem[] } };
+export function repository(profile: Profile, factory: IDBFactory = indexedDB, prefix = 'capital-os', cloud = false) {
+  const initial = (): Workspace => ({ version: 0, name: '', data: profile === 'demo' ? synthetic() : empty(), ...(cloud ? {cloud:{revision:0,pending:[]}} : {}) });
   function open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
       const request = factory.open(prefix + '-' + profile, 1);

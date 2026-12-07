@@ -18,3 +18,4 @@ capital-os-*.csv
 *.pfx
 *.dump
 *.sql.gz
+supabase/functions/_shared/generated/

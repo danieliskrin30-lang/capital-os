@@ -111,3 +111,7 @@ dialog[open] .sheet { animation:capital-sheet-in 170ms ease-out both; }
 @media(max-width:340px) {
   .calendar { margin-inline:-24px; }
 }
+
+.cloud-dot { width:7px; height:7px; border-radius:50%; margin-right:5px; flex:none; background:var(--accent); }
+.cloud-dot.pending,.cloud-dot.syncing,.cloud-dot.offline { background:var(--sand); }
+.cloud-dot.conflict,.cloud-dot.error,.cloud-dot.unauthorized { background:var(--rose); }

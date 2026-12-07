@@ -10,7 +10,7 @@ export type Patch = (previous: FinancialSnapshot) => FinancialSnapshot;
 export type Context = {
   data: FinancialSnapshot; workspace: Workspace; demo: boolean;
   go: (page: Route) => void; show: (content: ReactNode) => void; close: () => void;
-  mutate: (patch: Patch) => Promise<void>; save: (update: (previous: Workspace) => Workspace) => Promise<void>;
+  mutate: (patch: Patch, mode?: 'restore') => Promise<void>; save: (update: (previous: Workspace) => Workspace) => Promise<void>;
   notify: (message: string) => void;
 };
 export function Title({ label, detail, action }: { label: string; detail?: string; action?: ReactNode }) {
