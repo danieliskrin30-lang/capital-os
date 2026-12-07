@@ -7,6 +7,8 @@ import { applySettlements, eventStatus, occurrences } from './events.js';
 import { validateExpensePlans } from './forecast.js';
 import { validatePreferences } from './intelligence.js';
 import type { Preferences } from './intelligence.js';
+import { lessonIds } from './academy-ids.js';
+import type { AcademyProgress } from './academy.js';
 import { validateNotificationSettings } from './automation.js';
 import type { NotificationSettings, RecurringEvent } from './automation.js';
 import { fail, fromWire, parseKzt, positive } from './money.js';
@@ -28,6 +30,7 @@ export interface FinancialSnapshot {
   preferences?: Preferences;
   recurring?: readonly RecurringEvent[];
   automation?: {notifications?:NotificationSettings;botAccount?:string};
+  academy?: {consent:boolean;progress:readonly (AcademyProgress&{lessonId:string})[]};
   allocationReceipts?: readonly {transactionId:string}[];
 }
 
@@ -57,6 +60,7 @@ const snapshotShape: Shape = {
   asOf: 'text',
   preferences: {horizonDays:'integer',essentialMonthly:'money?',cushionMonths:'integer',cushionTarget:'money?',monthlySaving:'money?',priority:'text'},
   allocationReceipts: [{transactionId:'text'}],
+  academy: {consent:'flag',progress:[{lessonId:'text',attempts:'integer',correct:'integer',passed:'flag',reviewOn:'text'}]},
   recurring: [{id:'text',name:'text',anchor:'text',end:'text?',interval:'integer',cadence:'text',template:eventTemplate}],
   automation: {botAccount:'text?',notifications:{enabled:'flag',includeAmounts:'flag',kinds:['text'],hour:'integer',minute:'integer',leadDays:'integer',eveningHour:'integer?'}},
   ledger: {
@@ -92,7 +96,7 @@ function decode(shape: Shape, value: unknown, path: string): unknown {
     if (shape === 'date-or-null' && (value === null || typeof value === 'string')) return value;
     return fail('Invalid snapshot field: ' + path);
   }
-  if (value === undefined && /\.(allocations|preferences|allocationReceipts|recurring|automation|notifications)$/u.test(path)) return undefined;
+  if (value === undefined && /\.(allocations|preferences|allocationReceipts|recurring|automation|notifications|academy)$/u.test(path)) return undefined;
   if (isList(shape)) {
     if (!Array.isArray(value)) fail('Expected snapshot list: ' + path);
     return value.map((item, index) => decode(shape[0], item, path + '[' + index + ']'));
@@ -140,6 +144,14 @@ export function restoreSnapshot(source: string): FinancialSnapshot {
   }
   validateLedger(snapshot.ledger);
   if (snapshot.preferences) validatePreferences(snapshot.preferences);
+  if(snapshot.academy){
+    const seen=new Set<string>();
+    for(const progress of snapshot.academy.progress){
+      if(seen.has(progress.lessonId)||!lessonIds.some(id=>id===progress.lessonId)||progress.attempts<1||
+        progress.correct<0||progress.correct>progress.attempts||progress.passed!==(progress.correct>0))fail('Invalid academy progress');
+      seen.add(progress.lessonId);date(progress.reviewOn);
+    }
+  }
   if (snapshot.automation?.notifications) validateNotificationSettings(snapshot.automation.notifications);
   if (snapshot.automation?.botAccount && !snapshot.ledger.accounts.some(a=>a.id===snapshot.automation?.botAccount)) fail('Unknown Telegram account');
   const rules = new Set<string>();

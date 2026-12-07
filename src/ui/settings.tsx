@@ -140,7 +140,7 @@ export function Settings({ ctx, switchProfile }: { ctx: Context; switchProfile: 
         </Section>
       </div>
       <div className="stack">
-        <Section title="Инструменты"><Row icon={CalendarIcon} title="Telegram-автоматизация" onClick={()=>ctx.go('automation')}/><Row icon={Download} title="Финансовые отчёты" onClick={()=>ctx.go('reports')}/></Section>
+        <Section title="Инструменты"><Row icon={Tags} title="Академия капитала" detail="Уроки, тесты и симуляторы" onClick={()=>ctx.go('academy')}/><Row icon={CalendarIcon} title="Telegram-автоматизация" onClick={()=>ctx.go('automation')}/><Row icon={Download} title="Финансовые отчёты" onClick={()=>ctx.go('reports')}/></Section>
         <Section title="Импорт и экспорт">
           <Row icon={Download} title="Экспорт истории JSON" detail="Все операции, версии и финансовые планы" onClick={() => safeDownload('capital-os-' + ctx.data.asOf + '.json', () => exportSnapshot(ctx.data))}/>
           <Row icon={Download} title="Экспорт журнала CSV" detail="Отчёт для электронных таблиц" onClick={() => safeDownload('capital-os-' + ctx.data.asOf + '.csv', () => exportJournal(ctx.data.ledger), 'text/csv;charset=utf-8')}/>

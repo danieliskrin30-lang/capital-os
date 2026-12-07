@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter';
 import './ui/theme.css';
 import './ui/refinement.css';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeftRight, ChartNoAxesCombined, CircleHelp, Ellipsis, House, Layers3, PanelTop, Wallet } from 'lucide-react';
@@ -22,15 +22,16 @@ import { NotificationSettings, Reports } from './ui/automation.js';
 import { Sheet, Form, download } from './ui/kit.js';
 import type { Context, Route } from './ui/kit.js';
 
+const Academy = lazy(() => import('./ui/academy.js').then(m=>({default:m.Academy})));
 const navigation = [
   { id:'home', label:'Главная', icon:House, pages:['home'] },
   { id:'operations', label:'Операции', icon:ArrowLeftRight, pages:['operations','accounts'] },
   { id:'analytics', label:'Аналитика', icon:ChartNoAxesCombined, pages:['analytics','budgets','forecast','reports'] },
   { id:'capital', label:'Капитал', icon:Layers3, pages:['capital','goals','planning','strategy'] },
-  { id:'settings', label:'Ещё', icon:Ellipsis, pages:['settings','automation'] },
+  { id:'settings', label:'Ещё', icon:Ellipsis, pages:['settings','automation','academy'] },
 ] as const;
 const screens = { home: Home, operations: Operations, accounts: Accounts, analytics: Analytics, budgets: Budgets, forecast: Forecast,
-  capital: Capital, goals: Goals, planning: Planning, strategy: Strategy, reports: Reports, automation: NotificationSettings };
+  capital: Capital, goals: Goals, planning: Planning, strategy: Strategy, reports: Reports, automation: NotificationSettings, academy: Academy };
 function readRoute(): Route {
   const value = location.hash.slice(1);
   return value === 'settings' || Object.hasOwn(screens,value) ? value as Route : 'home';
@@ -139,7 +140,7 @@ function App() {
         <button className="demo-badge" onClick={switchProfile}>Демо</button>}
         <button className="avatar" aria-label="Открыть настройки" onClick={() => go('settings')}>{workspace?.name?.trim().charAt(0).toUpperCase() || <Wallet size={17}/>}</button></div>
     </header>
-    <main className="main" id="main">{context ? (Screen ? <Screen key={page} ctx={context}/> : <Settings ctx={context} switchProfile={switchProfile}/>) :
+    <main className="main" id="main">{context ? (Screen ? <Suspense fallback={<p role="status">Открываем раздел…</p>}><Screen key={page} ctx={context}/></Suspense> : <Settings ctx={context} switchProfile={switchProfile}/>) :
       <section className="panel empty">{failure ? <><CircleHelp/><h1>Хранилище недоступно</h1><p>{failure}</p><button className="button secondary" onClick={() => {setFailure('');retry(load + 1);}}>Повторить</button></> : <p role="status">Открываем пространство…</p>}</section>}</main></div>
     {nav('mobile-nav')}{sheet && <Sheet key={sheet.id} close={close}>{sheet.content}</Sheet>}
     {toast && <div className="toast" role="status">{toast}</div>}
