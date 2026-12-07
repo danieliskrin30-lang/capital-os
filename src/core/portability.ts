@@ -5,6 +5,8 @@ import { date } from './dates.js';
 import type { LocalDate } from './dates.js';
 import { applySettlements, eventStatus } from './events.js';
 import { validateExpensePlans } from './forecast.js';
+import { validatePreferences } from './intelligence.js';
+import type { Preferences } from './intelligence.js';
 import { fail, fromWire, parseKzt, positive } from './money.js';
 import { incomeKinds } from './model.js';
 import type { Budget, Contribution, FinancialEvent, Fund, Goal, HistoryCoverage, Ledger, RegularExpensePlan, Reserve, SettlementLink } from './model.js';
@@ -21,6 +23,8 @@ export interface FinancialSnapshot {
   funds: readonly Fund[];
   goals: readonly Goal[];
   contributions: readonly Contribution[];
+  preferences?: Preferences;
+  allocationReceipts?: readonly {transactionId:string}[];
 }
 
 type Shape = string | readonly [Shape] | { readonly [key: string]: Shape };
@@ -46,6 +50,8 @@ const operationFields = {
 
 const snapshotShape: Shape = {
   asOf: 'text',
+  preferences: {horizonDays:'integer',essentialMonthly:'money?',cushionMonths:'integer',cushionTarget:'money?',monthlySaving:'money?',priority:'text'},
+  allocationReceipts: [{transactionId:'text'}],
   ledger: {
     version: 'integer',
     accounts: [{ ...baseRecord, openedOn: 'text', liquid: 'flag', kind: 'text?', archived: 'flag?' }],
@@ -80,8 +86,8 @@ function decode(shape: Shape, value: unknown, path: string): unknown {
     if (shape === 'date-or-null' && (value === null || typeof value === 'string')) return value;
     return fail('Invalid snapshot field: ' + path);
   }
+  if (value === undefined && /\.(allocations|preferences|allocationReceipts)$/u.test(path)) return undefined;
   if (isList(shape)) {
-    if (value === undefined && path.endsWith('.allocations')) return undefined;
     if (!Array.isArray(value)) fail('Expected snapshot list: ' + path);
     return value.map((item, index) => decode(shape[0], item, path + '[' + index + ']'));
   }
@@ -127,6 +133,12 @@ export function restoreSnapshot(source: string): FinancialSnapshot {
     }
   }
   validateLedger(snapshot.ledger);
+  if (snapshot.preferences) validatePreferences(snapshot.preferences);
+  if (snapshot.allocationReceipts) {
+    const ids = new Set(snapshot.allocationReceipts.map(row=>row.transactionId));
+    const receipts = new Set(snapshot.ledger.transactions.filter(row=>row.revisions.some(v=>v.operation.kind==='income')).map(row=>row.id));
+    if (ids.size!==snapshot.allocationReceipts.length || [...ids].some(id=>!receipts.has(id))) fail('Invalid allocation receipt');
+  }
   validateBudgets(snapshot.ledger, snapshot.budgets);
   validateExpensePlans(snapshot.ledger, snapshot.expensePlans, snapshot.historyCoverage);
   const shipments = applySettlements(snapshot.events, snapshot.settlements, snapshot.ledger, snapshot.asOf);

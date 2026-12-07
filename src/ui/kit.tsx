@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { FinancialSnapshot } from '../index.js';
 import type { Workspace } from '../local/store.js';
 
-export type Route = 'home'|'operations'|'accounts'|'analytics'|'budgets'|'forecast'|'capital'|'goals'|'planning'|'settings';
+export type Route = 'home'|'operations'|'accounts'|'analytics'|'budgets'|'forecast'|'capital'|'goals'|'planning'|'settings'|'strategy';
 export type Patch = (previous: FinancialSnapshot) => FinancialSnapshot;
 export type Context = {
   data: FinancialSnapshot; workspace: Workspace; demo: boolean;

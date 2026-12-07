@@ -10,7 +10,7 @@ import { coverSource, readGoalCover, themes } from './covers.js';
 import { eventDirection, eventIdentity } from './identity.js';
 
 function Nav({ ctx, page }: { ctx: Context; page: 'capital'|'goals'|'planning' }) {
-  return <div className="subnav">{([['capital','Обзор'], ['goals','Цели'], ['planning','Планирование']] as const).map(([id, name]) =>
+  return <div className="subnav">{([['capital','Обзор'], ['goals','Цели'], ['planning','Планирование'], ['strategy','Стратегия']] as const).map(([id, name]) =>
     <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => ctx.go(id)}>{name}</button>)}</div>;
 }
 function reserveForm(ctx: Context, fund: Fund) {

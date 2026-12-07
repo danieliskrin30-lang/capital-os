@@ -17,6 +17,7 @@ import { Analytics, Budgets, Forecast, Home } from './ui/insights.js';
 import { Accounts, Operations } from './ui/operations.js';
 import { Capital, Goals, Planning } from './ui/planning.js';
 import { Settings } from './ui/settings.js';
+import { Strategy } from './ui/intelligence.js';
 import { Sheet, Form, download } from './ui/kit.js';
 import type { Context, Route } from './ui/kit.js';
 
@@ -24,11 +25,11 @@ const navigation = [
   { id:'home', label:'Главная', icon:House, pages:['home'] },
   { id:'operations', label:'Операции', icon:ArrowLeftRight, pages:['operations','accounts'] },
   { id:'analytics', label:'Аналитика', icon:ChartNoAxesCombined, pages:['analytics','budgets','forecast'] },
-  { id:'capital', label:'Капитал', icon:Layers3, pages:['capital','goals','planning'] },
+  { id:'capital', label:'Капитал', icon:Layers3, pages:['capital','goals','planning','strategy'] },
   { id:'settings', label:'Ещё', icon:Ellipsis, pages:['settings'] },
 ] as const;
 const screens = { home: Home, operations: Operations, accounts: Accounts, analytics: Analytics, budgets: Budgets, forecast: Forecast,
-  capital: Capital, goals: Goals, planning: Planning };
+  capital: Capital, goals: Goals, planning: Planning, strategy: Strategy };
 function readRoute(): Route {
   const value = location.hash.slice(1);
   return value === 'settings' || Object.hasOwn(screens,value) ? value as Route : 'home';

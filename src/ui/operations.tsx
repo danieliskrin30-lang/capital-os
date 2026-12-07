@@ -5,6 +5,7 @@ import type { Account, Operation, Transaction } from '../index.js';
 import { applyLedger, createAccount, incomeNames, money, post, raw, reconcileAccount, shortDate, signed, uid } from '../local/data.js';
 import { Empty, Field, Form, LinkButton, Row, Section, Tabs, Title, option, value } from './kit.js';
 import type { Context } from './kit.js';
+import { AllocationPrompt } from './intelligence.js';
 import { accountIdentity, expenseIdentity, transferIdentity } from './identity.js';
 
 const accountNames = { bank:'Банковский счёт', cash:'Наличные', savings:'Накопительный счёт' };
@@ -131,6 +132,7 @@ export function Operations({ ctx }: { ctx: Context }) {
   }
   return <>
     <Title label="Операции" detail="Движение денег по вашим счетам" action={<button className="button primary" onClick={() => operationForm(ctx)}><Plus size={19}/> <span>Операция</span></button>}/>
+    <AllocationPrompt ctx={ctx}/>
     <div className="subnav"><button aria-current="page">Журнал</button><button onClick={() => ctx.go('accounts')}>Счета и кошельки</button></div>
     <Section className="quick-panel"><form className="quick" onSubmit={event => {
       event.preventDefault();

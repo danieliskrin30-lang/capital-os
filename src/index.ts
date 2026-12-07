@@ -8,4 +8,5 @@ export * from './core/events.js';
 export * from './core/forecast.js';
 export * from './core/capital.js';
 export * from './core/portability.js';
+export * from './core/intelligence.js';
 export * from './core/regularity.js';

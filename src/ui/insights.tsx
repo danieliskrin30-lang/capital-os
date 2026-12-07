@@ -8,6 +8,7 @@ import { eventDirection, eventIdentity, expenseIdentity } from './identity.js';
 import { Empty, Field, Form, IconBox, LinkButton, Meter, Row, Section, Tabs, Title, option, percentage, value } from './kit.js';
 import type { Context } from './kit.js';
 import { EntryRow, operationForm } from './operations.js';
+import { AllocationPrompt } from './intelligence.js';
 
 const month = (day: string) => day.slice(0, 7) + '-01';
 const periodMonth = (day: string) => ({ start: month(day), end: monthlyDate(month(day), 1) });
@@ -35,6 +36,7 @@ export function Home({ ctx }: { ctx: Context }) {
   return <>
     <Title label={ctx.workspace.name ? 'Финансовый центр · ' + ctx.workspace.name : 'Финансовый центр'}
       detail={new Intl.DateTimeFormat('ru', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(data.asOf + 'T00:00:00Z'))}/>
+    <AllocationPrompt ctx={ctx}/>
     <div className="dashboard">
       <div className="stack">
         <article className="balance-hero"><span className="hero-label">Общий баланс</span>
