@@ -62,7 +62,7 @@ small { color:var(--muted); font-size:12px; line-height:1.5; }
 .panel-heading { display:flex; gap:8px; min-height:37px; align-items:center; justify-content:space-between; }
 .panel-heading select { max-width:135px; }
 .balance-hero { position:relative; isolation:isolate; border-radius:24px; border:1px solid #365746; overflow:hidden; min-height:223px; padding:25px; display:flex; flex-direction:column; justify-content:center; gap:10px; box-shadow:var(--shadow); background:#0b1912; }
-.balance-hero::before { position:absolute; inset:0; content:""; z-index:-2; background: url('/mountains.jpg') center 52% / cover; filter:grayscale(.95) contrast(1.1) brightness(.74); }
+.balance-hero::before { position:absolute; inset:0; content:""; z-index:-2; background-position:center 52%; background-size:cover; filter:grayscale(.95) contrast(1.1) brightness(.74); }
 .balance-hero::after { position:absolute; inset:0; content:""; z-index:-1; background:linear-gradient(90deg,#0a1a12 2%,#0b241ac7 39%,#0d493353 83%),linear-gradient(0deg,#0a1b13be,transparent 68%),radial-gradient(ellipse at 91% 46%,#2aee8b61,transparent 72%); }
 .capital-hero { min-height:200px; }
 .hero-label { color:#d1e3d7; font-size:14px; font-weight:550; }

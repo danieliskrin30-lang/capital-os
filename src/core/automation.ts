@@ -14,9 +14,10 @@ import { advice } from './intelligence.js';
 export type RecurringEvent = Recurrence & { name:string; template:Omit<FinancialEvent,'id'|'date'|'settled'> };
 export const notificationTypes=['morning','evening','bill','budget','gap','income','goal','weekly','monthly'] as const;
 export type NotificationType=typeof notificationTypes[number];
-export type NotificationSettings={enabled:boolean;includeAmounts:boolean;kinds:readonly NotificationType[];hour:number;minute:number;leadDays:number;eveningHour?:number};
+export type NotificationSettings={enabled:boolean;includeAmounts:boolean;kinds:readonly NotificationType[];hour:number;minute:number;leadDays:number;eveningHour?:number;frequency?:'daily'|'weekdays'};
 export const defaultNotifications:NotificationSettings={enabled:false,includeAmounts:false,kinds:notificationTypes,hour:8,minute:0,leadDays:2};
 export function validateNotificationSettings(n:NotificationSettings) {
+  if(n.frequency!==undefined&&!['daily','weekdays'].includes(n.frequency)) fail('Недопустимая частота уведомлений.');
   if(n.hour<0||n.hour>23||n.minute<0||n.minute>59||n.leadDays<0||n.leadDays>14||(n.eveningHour!==undefined&&(n.eveningHour<0||n.eveningHour>23))||
     new Set(n.kinds).size!==n.kinds.length||n.kinds.some(k=>!notificationTypes.includes(k))) fail('Недопустимые настройки уведомлений.');
 }
@@ -88,20 +89,25 @@ export function parseBotInput(text:string,data:FinancialSnapshot):Operation | un
 }
 
 const number=new Intl.NumberFormat('ru-KZ');
-export const briefMoney=(n:bigint)=> (n<0n?'−':'')+number.format((n<0n?-n:n)/100n)+' ₸';
+export function briefMoney(n:bigint){
+  const amount=n<0n?-n:n;
+  const fraction=amount%100n;
+  return (n<0n?'−':'')+number.format(amount/100n)+(fraction?','+fraction.toString().padStart(2,'0'):'')+' ₸';
+}
 export function notificationCandidates(data:FinancialSnapshot,stamp:{hour:number;minute:number;weekday:number}) {
   const settings=data.automation?.notifications;
   if(!settings?.enabled)return [];
   const t=stamp.hour*60+stamp.minute;
   const due=settings.hour*60+settings.minute;
   const periodKey=data.asOf;
+  const dailyAllowed=settings.frequency!=='weekdays'||(stamp.weekday>=1&&stamp.weekday<=5);
   const candidates:{key:string;text:string}[]=[];
   function add(kind:NotificationType,key:string,text:string,amount?:bigint) {
     if(settings?.kinds.includes(kind)) candidates.push({key:kind+':'+key,text:text+(settings.includeAmounts&&amount!==undefined?' '+briefMoney(amount)+'.':'')});
   }
   const dayReport=analytics(data.ledger,{start:data.asOf,end:addDays(data.asOf,1)});
   if(t>=due&&t<due+60){
-    add('morning',periodKey,'Утренняя сводка CAPITAL OS. Открой приложение, чтобы проверить остаток и планы.',accounting(data.ledger,data.asOf,data.reserves).free);
+    if(dailyAllowed)add('morning',periodKey,'Утренняя сводка CAPITAL OS. Открой приложение, чтобы проверить остаток и планы.',accounting(data.ledger,data.asOf,data.reserves).free);
     const calendar=withOccurrences(data,addDays(data.asOf,settings.leadDays));
     for(const event of calendar.events){
       if(!event.date||event.date<data.asOf||event.date>addDays(data.asOf,settings.leadDays)||event.state==='cancelled')continue;
@@ -123,7 +129,7 @@ export function notificationCandidates(data:FinancialSnapshot,stamp:{hour:number
     if(data.asOf.endsWith('-01')){const first=data.asOf.slice(0,7)+'-01';const start=addDays(addDays(first,-1),1-Number(addDays(first,-1).slice(8)));
       add('monthly',data.asOf.slice(0,7),'Ежемесячный отчёт готов. Открой CAPITAL OS.',report(data,{start,end:first}).net);}
   }
-  if(t>=((settings.eveningHour??20)*60)&&t<((settings.eveningHour??20)*60+60)&&dayReport.gross===0n)
+  if(dailyAllowed&&t>=((settings.eveningHour??20)*60)&&t<((settings.eveningHour??20)*60+60)&&dayReport.gross===0n)
     add('evening',periodKey,'Если сегодня были расходы, внеси их в CAPITAL OS.');
   return candidates;
 }

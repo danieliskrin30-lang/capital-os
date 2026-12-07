@@ -71,7 +71,7 @@ export function Strategy({ctx}:{ctx:Context}) {
       </Section>
       <Section title="Индекс финансового здоровья">
         <strong className="section-amount">{score.score===undefined?'Неполная оценка':score.score+' / 100'}</strong>
-        <p className="muted">Доступно {score.weight}% веса. Изменения показателей объясняют компоненты ниже.</p>
+        <p className="muted">Доступно {score.weight}% веса. Компоненты объясняют результат. Это ориентир приложения, не банковский рейтинг.</p>
         {score.rows.map(row=><div className="inset" key={row.label}><strong>{row.label} · вес {row.weight}%</strong>
           <span>{row.value===undefined?'Нет данных':row.value+' / 100'}</span>{row.value!==undefined&&<Meter value={row.value} label={row.label}/>}</div>)}
       </Section>

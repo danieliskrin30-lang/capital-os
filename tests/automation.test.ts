@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest';
-import {dailyLimit,defaultNotifications,notificationCandidates,report,reserveAfterPayment,withOccurrences} from '../src/index.js';
+import {briefMoney,dailyLimit,defaultNotifications,notificationCandidates,report,reserveAfterPayment,withOccurrences} from '../src/index.js';
 import {accountCsv,bankTable,kaspiRows,mapBankRows} from '../src/core/bank.js';
 import {exportSnapshot,parseBotInput} from '../src/index.js';
 import {botAutomation} from '../src/cloud/bot.js';
@@ -50,6 +50,7 @@ it('requires the owner to confirm a recognized bot draft before a ledger write',
   const draft={kind:'expense',accountId:'bank',date:jan,amount:'409000',categoryId:'food',note:'Продукты'};
   expect(parseBotInput('Продукты 4090',data)).toMatchObject({amount:k(4090),categoryId:'food'});
   expect(parseBotInput('Неясно 123',data)).toBeUndefined();
+  expect(briefMoney(1290n)).toBe('12,90 ₸');
   const rpc=vi.fn(async(name:string,_args:unknown):Promise<Record<string,unknown>>=>{
     if(name==='capital_read')return {revision:0,document};
     if(name==='capital_bot_draft')return{id,state:'pending',operation:draft};

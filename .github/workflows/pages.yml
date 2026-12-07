@@ -41,8 +41,8 @@ jobs:
         shell: bash
         run: |
           test -f dist/index.html
-          test -f dist/alpine-dawn.png
-          test -f dist/alpine-lake.png
+          test -f dist/alpine-dawn.webp
+          test -f dist/alpine-lake.webp
           if grep -Eq '(src|href)="/' dist/index.html; then
             echo "Root-relative HTML URL would break the Pages project subpath."
             exit 1

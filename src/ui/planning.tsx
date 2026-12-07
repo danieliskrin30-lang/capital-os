@@ -106,7 +106,16 @@ export function Goals({ ctx }: { ctx: Context }) {
         {goal.requiredInstallment !== undefined && !goal.reached && <p>Необходимый взнос <strong>{money(goal.requiredInstallment)}</strong> в месяц</p>}
         {goal.projectedDate && <p className="muted">По плану к {shortDate(goal.projectedDate)}</p>}
         <div className="goal-actions"><LinkButton onClick={() => fundDetails(ctx, fund)}>Управлять фондом</LinkButton>
-          <LinkButton onClick={() => coverForm(ctx,goal.id)}>Обложка</LinkButton></div>
+          <LinkButton onClick={() => coverForm(ctx,goal.id)}>Обложка</LinkButton>
+          {ctx.data.ledger.accounts.some(a=>a.liquid&&!a.archived)&&!goal.reached&&<LinkButton onClick={()=>ctx.show(<Form title="Будущий взнос" submit="Запланировать" onSubmit={async form=>{
+            const item={id:uid(),goalId:goal.id,accountId:value(form,'account'),date:value(form,'date'),amount:positive(parseKzt(value(form,'amount'))),state:'planned' as const};
+            if(item.date<=ctx.data.asOf)throw new Error('Выбери будущую дату.');
+            await ctx.mutate(data=>({...data,contributions:[...data.contributions,item]}));ctx.close();
+          }}>
+            <Field title="Счёт"><select name="account" required>{ctx.data.ledger.accounts.filter(a=>a.liquid&&!a.archived).map(a=>option(a.id,a.name))}</select></Field>
+            <Field title="Сумма"><input name="amount" inputMode="decimal" required/></Field>
+            <Field title="Дата взноса"><input name="date" type="date" min={addDays(ctx.data.asOf,1)} required/></Field>
+          </Form>)}>Запланировать взнос</LinkButton>}</div>
       </Section>;
     }) : <Section className="full-span"><Empty icon={Target} title="Целей пока нет" text="Выделяйте средства из доступного остатка и отслеживайте прогресс."/></Section>}</div></>;
 }
@@ -133,7 +142,7 @@ function EventForm({ ctx }: { ctx: Context }) {
     <Field title="Название"><input name="title" maxLength={100} placeholder="Например, аренда или подписка"/></Field>
     {kind!=='reminder'&&<Field title="Сумма"><input required inputMode="decimal" name="amount"/></Field>}
     <Field title={kind === 'income' ? 'Дата · необязательно' : 'Дата'}><input name="date" type="date" required={kind !== 'income'}/></Field>
-    <Field title="Повторять"><select name="cadence">{option('','Разовое событие')}{option('day','Ежедневно')}{option('week','Еженедельно')}{option('month','Ежемесячно')}{option('year','Ежегодно')}</select></Field>
+    <Field title="Повторять"><select name="cadence" aria-label="Повторять">{option('','Разовое событие')}{option('day','Ежедневно')}{option('week','Еженедельно')}{option('month','Ежемесячно')}{option('year','Ежегодно')}</select></Field>
     <Field title="Повторять до · необязательно"><input name="end" type="date"/></Field>
     {kind === 'payment' ? <><Field title="Категория"><select name="category" required>{ctx.data.ledger.categories.filter(row => row.direction === 'expense' && !row.archived).map(row => option(row.id,row.name))}</select></Field>
       <label className="check"><input name="required" type="checkbox" defaultChecked/>Обязательный платёж</label></> : kind==='income' ?

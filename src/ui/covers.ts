@@ -1,8 +1,8 @@
 const base = import.meta.env.BASE_URL;
 import type { GoalCover } from '../local/store.js';
 export const themes = {
-  dawn: { label: 'Горный рассвет', url: base + 'alpine-dawn.png' },
-  lake: { label: 'Альпийское озеро', url: base + 'alpine-lake.png' },
+  dawn: { label: 'Горный рассвет', url: base + 'alpine-dawn.webp' },
+  lake: { label: 'Альпийское озеро', url: base + 'alpine-lake.webp' },
 } as const;
 export function coverSource(cover: GoalCover) {
   return cover.type === 'theme' ? themes[cover.theme].url : cover.url;

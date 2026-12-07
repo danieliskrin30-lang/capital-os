@@ -62,7 +62,7 @@ const snapshotShape: Shape = {
   allocationReceipts: [{transactionId:'text'}],
   academy: {consent:'flag',progress:[{lessonId:'text',attempts:'integer',correct:'integer',passed:'flag',reviewOn:'text'}]},
   recurring: [{id:'text',name:'text',anchor:'text',end:'text?',interval:'integer',cadence:'text',template:eventTemplate}],
-  automation: {botAccount:'text?',notifications:{enabled:'flag',includeAmounts:'flag',kinds:['text'],hour:'integer',minute:'integer',leadDays:'integer',eveningHour:'integer?'}},
+  automation: {botAccount:'text?',notifications:{enabled:'flag',includeAmounts:'flag',kinds:['text'],hour:'integer',minute:'integer',leadDays:'integer',eveningHour:'integer?',frequency:'text?'}},
   ledger: {
     version: 'integer',
     accounts: [{ ...baseRecord, openedOn: 'text', liquid: 'flag', kind: 'text?', archived: 'flag?' }],

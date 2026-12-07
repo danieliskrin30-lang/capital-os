@@ -14,7 +14,7 @@ function Laboratory() {
   const monthly=['compound','savings','budget','cushion','decision'].includes(kind);
   const initial=kind==='budget'?'Доход в месяц, ₸':kind==='loan'?'Сумма кредита, ₸':kind==='cushion'?'Уже в резерве, ₸':'Исходная сумма, ₸';
   return <Section title="Симуляторы">
-    <Field title="Модель"><select value={kind} onChange={e=>{setKind(e.target.value as Simulator);setResult(undefined);}}>
+    <Field title="Модель"><select name="model" aria-label="Модель" value={kind} onChange={e=>{setKind(e.target.value as Simulator);setResult(undefined);}}>
       {Object.entries(simulatorLabels).map(([key,label])=>option(key,label))}</select></Field>
     <Form key={kind} title={simulatorLabels[kind]} submit="Рассчитать" onSubmit={form=>{
       const amount=(name:string)=>BigInt(parseMoney(value(form,name)||'0'));
@@ -79,7 +79,7 @@ export function Academy({ctx}:{ctx:Context}){
         });
         showFeedback({text:lesson.feedback[answer]!,correct:answer===lesson.correct});
       }}>{lesson.choices.map((choice,i)=><label className="check" key={choice}><input name="answer" type="radio" value={i} required/>{choice}</label>)}</Form>
-      {feedback&&<div className={'alert '+(feedback.correct?'':'danger')} role="status">{feedback.text}</div>}
+      {feedback&&<div className={feedback.correct?'inset green-text':'alert danger'} role="status">{feedback.text}</div>}
       {learner.progress.find(p=>p.lessonId===lesson.id)?.reviewOn&&<p className="muted">Повторение {shortDate(learner.progress.find(p=>p.lessonId===lesson.id)!.reviewOn)}</p>}
       <Row icon={feedback?.correct?CircleCheck:BookOpen} title="Краткий итог" detail={lesson.recap}/>
     </Section><Laboratory/></div></>;

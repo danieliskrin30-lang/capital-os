@@ -116,6 +116,7 @@ export function Operations({ ctx }: { ctx: Context }) {
   const [query, setQuery] = useState('');
   const [quick, setQuick] = useState('');
   const [account, setAccount] = useState('');
+  const [shown,setShown]=useState(120);
   const matching = useMemo(() => ctx.data.ledger.transactions.filter(row => {
     const { operation, void: removed } = current(row);
     return (filter === 'deleted' ? removed : !removed && operation.kind !== 'opening' && (filter === 'all' || operation.kind === filter)) &&
@@ -124,7 +125,7 @@ export function Operations({ ctx }: { ctx: Context }) {
   }).sort((a, b) => current(b).operation.date.localeCompare(current(a).operation.date) || current(b).recordedAt.localeCompare(current(a).recordedAt)),
   [ctx.data.ledger, account, filter, query]);
   const grouped = new Map<string, Transaction[]>();
-  for (const row of matching) {
+  for (const row of matching.slice(0,shown)) {
     const day = current(row).operation.date;
     const list = grouped.get(day) ?? [];
     list.push(row);
@@ -142,11 +143,12 @@ export function Operations({ ctx }: { ctx: Context }) {
       const result = quickExpense(quick, dictionary, ctx.data.ledger.accounts[0]?.id);
       operationForm(ctx, { hint: result });
     }}><label><span>Быстрый расход</span><input value={quick} onChange={event => setQuick(event.target.value)} placeholder="Например, Продукты 4090" required/></label><button className="icon-button accent" aria-label="Проверить быстрый расход"><ArrowUpRight size={21}/></button></form></Section>
-    <div className="filter-line"><label className="search"><Search size={18}/><input aria-label="Поиск операций" placeholder="Поиск по журналу" value={query} onChange={event => setQuery(event.target.value)}/></label><select aria-label="Счёт для фильтра" value={account} onChange={event => setAccount(event.target.value)}>
+    <div className="filter-line"><label className="search"><Search size={18}/><input aria-label="Поиск операций" placeholder="Поиск по журналу" value={query} onChange={event => {setQuery(event.target.value);setShown(120);}}/></label><select aria-label="Счёт для фильтра" value={account} onChange={event => {setAccount(event.target.value);setShown(120);}}>
       {option('', 'Все счета')}{ctx.data.ledger.accounts.map(item => option(item.id, item.name))}</select></div>
-    <Tabs items={[{ id: 'all', label: 'Все' },{ id: 'income', label: 'Доходы' },{ id: 'expense', label: 'Расходы' },{ id: 'transfer', label: 'Переводы' },{ id: 'refund', label: 'Возвраты' },{ id: 'deleted', label: 'Удалённые' }]} value={filter} pick={setFilter} label="Фильтр операций"/>
+    <Tabs items={[{ id: 'all', label: 'Все' },{ id: 'income', label: 'Доходы' },{ id: 'expense', label: 'Расходы' },{ id: 'transfer', label: 'Переводы' },{ id: 'refund', label: 'Возвраты' },{ id: 'deleted', label: 'Удалённые' }]} value={filter} pick={item=>{setFilter(item);setShown(120);}} label="Фильтр операций"/>
     {grouped.size ? [...grouped].map(([day, rows]) => <section className="date-group" key={day}><h2><CalendarDays size={15}/>{day === ctx.data.asOf ? 'Сегодня' : shortDate(day)}</h2>
       {rows.map(row => <EntryRow key={row.id} ctx={ctx} transaction={row}/>)}</section>) : <Section><Empty icon={List} title="Операций пока нет" text="Добавьте запись или измените параметры поиска."/></Section>}
+    {matching.length>shown&&<button className="button secondary" onClick={()=>setShown(shown+120)}>Показать ещё · {shown} из {matching.length}</button>}
   </>;
 }
 

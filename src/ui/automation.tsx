@@ -20,12 +20,14 @@ export function NotificationSettings({ctx}:{ctx:Context}){
           await ctx.mutate(data=>({...data,automation:{...data.automation,notifications:{
             enabled:form.has('enabled'),includeAmounts:form.has('amounts'),hour:hour!,minute:minute!,
             eveningHour:Number(value(form,'evening')),leadDays:Number(value(form,'lead')),
+            frequency:value(form,'frequency')==='weekdays'?'weekdays':'daily',
             kinds:notificationTypes.filter(k=>form.has(k))}}}));
           ctx.notify('Расписание сохранено');
         }}>
           <label className="check"><input type="checkbox" name="enabled" defaultChecked={preferences.enabled}/>Включить уведомления в боте</label>
           <Field title="Время утренней проверки"><input required type="time" name="clock" defaultValue={String(preferences.hour).padStart(2,'0')+':'+String(preferences.minute).padStart(2,'0')}/></Field>
           <Field title="Час вечернего напоминания"><input required type="number" min={0} max={23} name="evening" defaultValue={preferences.eveningHour??20}/></Field>
+          <Field title="Частота утренней и вечерней сводок"><select name="frequency" defaultValue={preferences.frequency??'daily'}>{option('daily','Каждый день')}{option('weekdays','По будням')}</select></Field>
           <Field title="Напоминать за сколько дней"><input required type="number" min={0} max={14} name="lead" defaultValue={preferences.leadDays}/></Field>
           <p className="muted">Проверка идёт раз в 15 минут. Сводки отправляются по расписанию, предупреждения объединяются.</p>
           {notificationTypes.map(k=><label className="check" key={k}><input type="checkbox" name={k} defaultChecked={preferences.kinds.includes(k)}/>{types[k]}</label>)}

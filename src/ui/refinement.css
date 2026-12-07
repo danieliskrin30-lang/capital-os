@@ -29,12 +29,12 @@ body { background:radial-gradient(ellipse 620px 410px at 92% 0%,#192b2780,transp
 
 .balance-hero { background:#101a19; border-color:#465e54; }
 .balance-hero::before {
-  background-image:url('/alpine-dawn.png'); background-position:center 60%; filter:brightness(1.22) saturate(.88);
+  background-image:url('/alpine-dawn.webp'); background-position:center 60%; filter:brightness(1.22) saturate(.88);
 }
 .balance-hero::after {
   background:linear-gradient(90deg,#0b1718 1%,#0d1a1cc7 31%,#0c191b14 81%),linear-gradient(0deg,#071012db,transparent 61%);
 }
-.capital-hero::before { background-image:url('/alpine-lake.png'); background-position:70% 43%; filter:saturate(.71) brightness(.98); }
+.capital-hero::before { background-image:url('/alpine-lake.webp'); background-position:70% 43%; filter:saturate(.71) brightness(.98); }
 .capital-hero::after { background:linear-gradient(90deg,#081315 0%,#0a171bdc 29%,#0b191e1c 82%),linear-gradient(0deg,#080f13bd,transparent 68%); }
 .hero-amount { text-shadow:0 2px 20px #02090a; }
 .hero-details span { color:#c5d4cd; }
