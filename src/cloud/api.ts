@@ -10,6 +10,8 @@ export interface ApiOptions {
   now?: () => number;
   webhookSecret?: string;
   botReply?: (id: number) => Promise<void>;
+  botUpdate?: (value:unknown) => Promise<void>;
+  notificationTick?: (secret:string) => Promise<unknown>;
 }
 const sessionPattern = /^[a-f0-9]{64}$/u;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -37,11 +39,19 @@ export function capitalApi(options: ApiOptions) {
     const origin = request.headers.get('origin');
     const reply = (body: unknown,status = 200) => new Response(JSON.stringify(body),{status,headers});
     const url = new URL(request.url);
+    if (url.pathname.endsWith('/notifications')) {
+      if (request.method!=='POST'||!options.notificationTick) return reply({error:'unauthorized'},401);
+      try {
+        const result=await options.notificationTick(request.headers.get('x-capital-cron')??'');
+        return result===undefined?reply({error:'unauthorized'},401):reply(result);
+      }catch{return reply({error:'scheduler_failed'},503);}
+    }
     if (url.pathname.endsWith('/telegram')) {
       if (request.method !== 'POST' || !options.webhookSecret ||
         !constantEqual(request.headers.get('x-telegram-bot-api-secret-token') ?? '',options.webhookSecret)) return reply({error:'unauthorized'},401);
       try {
         const body = await readBody(request) as { message?: { text?: string; chat?: { id: number; type: string }; from?: { id: number } } };
+        if(options.botUpdate){await options.botUpdate(body);return reply({ok:true});}
         const message = body.message;
         if (message?.chat?.type === 'private' && message.from?.id === message.chat.id &&
           options.ownerIds.has(String(message.chat.id)) && /^\/start(?:\s|$)/u.test(message.text ?? '')) await options.botReply?.(message.chat.id);

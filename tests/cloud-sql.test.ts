@@ -9,6 +9,7 @@ it('executes migrations, scopes finance rows, and atomically rejects stale write
   try {
     await db.exec('create role anon; create role authenticated; create role service_role;');
     await db.exec(await readFile(new URL('../supabase/migrations/20261207090000_capital_workspace.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261207130000_capital_automation.sql',import.meta.url),'utf8'));
     await db.exec('set role anon');
     await expect(db.query('select public.capital_read($1)', ['a'.repeat(64)])).rejects.toThrow(/permission denied/u);
     await db.exec('reset role; set role service_role');
@@ -29,6 +30,18 @@ it('executes migrations, scopes finance rows, and atomically rejects stale write
     expect(await call('select public.capital_read($1) as result',[b])).toEqual({revision:0,document:null});
     expect(await call('select public.capital_read($1) as result',[a])).toMatchObject({revision:1});
     expect(await call('select public.capital_read($1) as result',['0'.repeat(64)])).toEqual({error:'unauthorized'});
+    const delivery='select public.capital_notification($1,$2,$3) as result';
+    expect(await call(delivery,[a,'morning:test','claim'])).toEqual({claimed:true});
+    expect(await call(delivery,[a,'morning:test','claim'])).toEqual({claimed:false});
+    expect(await call(delivery,[a,'morning:test','sent'])).toEqual({updated:true});
+    expect(await call(delivery,[a,'morning:test','claim'])).toEqual({claimed:false});
+    expect(await call(delivery,[b,'morning:test','claim'])).toEqual({claimed:true});
+    const draft='select public.capital_bot_draft($1,$2,$3,$4,$5) as result';
+    const entry=await call(draft,[a,'create',1,null,'{"kind":"expense"}']);
+    expect(entry).toHaveProperty('state','pending');
+    expect(await call(draft,[b,'approve',null,entry?.id,null])).toEqual({error:'expired'});
+    expect(await call(draft,[a,'cancel',null,entry?.id,null])).toHaveProperty('state','cancelled');
+    expect(await call(draft,[a,'approve',null,entry?.id,null])).toHaveProperty('state','cancelled');
     await db.exec('reset role; set role capital_rpc');
     expect((await db.query('select * from capital_private.workspaces')).rows).toHaveLength(0);
     await db.query('select set_config($1,$2,false)',['capital.owner',before!.owner]);

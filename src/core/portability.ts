@@ -1,12 +1,14 @@
 import { active, current, validateLedger } from './accounting.js';
 import { validateBudgets } from './budgets.js';
 import { capital } from './capital.js';
-import { date } from './dates.js';
+import { addDays, date } from './dates.js';
 import type { LocalDate } from './dates.js';
-import { applySettlements, eventStatus } from './events.js';
+import { applySettlements, eventStatus, occurrences } from './events.js';
 import { validateExpensePlans } from './forecast.js';
 import { validatePreferences } from './intelligence.js';
 import type { Preferences } from './intelligence.js';
+import { validateNotificationSettings } from './automation.js';
+import type { NotificationSettings, RecurringEvent } from './automation.js';
 import { fail, fromWire, parseKzt, positive } from './money.js';
 import { incomeKinds } from './model.js';
 import type { Budget, Contribution, FinancialEvent, Fund, Goal, HistoryCoverage, Ledger, RegularExpensePlan, Reserve, SettlementLink } from './model.js';
@@ -24,6 +26,8 @@ export interface FinancialSnapshot {
   goals: readonly Goal[];
   contributions: readonly Contribution[];
   preferences?: Preferences;
+  recurring?: readonly RecurringEvent[];
+  automation?: {notifications?:NotificationSettings;botAccount?:string};
   allocationReceipts?: readonly {transactionId:string}[];
 }
 
@@ -48,10 +52,13 @@ const operationFields = {
   opening_debt: ['liabilityId'],
 } as const;
 
+const eventTemplate = { kind:'text',amount,state:'text',salary:'flag?',required:'flag?',incomeKind:'text?',categoryId:'text?',accountId:'text?',title:'text?' } as const;
 const snapshotShape: Shape = {
   asOf: 'text',
   preferences: {horizonDays:'integer',essentialMonthly:'money?',cushionMonths:'integer',cushionTarget:'money?',monthlySaving:'money?',priority:'text'},
   allocationReceipts: [{transactionId:'text'}],
+  recurring: [{id:'text',name:'text',anchor:'text',end:'text?',interval:'integer',cadence:'text',template:eventTemplate}],
+  automation: {botAccount:'text?',notifications:{enabled:'flag',includeAmounts:'flag',kinds:['text'],hour:'integer',minute:'integer',leadDays:'integer',eveningHour:'integer?'}},
   ledger: {
     version: 'integer',
     accounts: [{ ...baseRecord, openedOn: 'text', liquid: 'flag', kind: 'text?', archived: 'flag?' }],
@@ -63,8 +70,7 @@ const snapshotShape: Shape = {
   budgets: [{ id: 'text', categoryId: 'text?', cadence: 'text', start: 'text', end: 'text?', limit: amount, carry: 'flag' }],
   expensePlans: [{ categoryId: 'text', amountPerDay: amount, start: 'text', end: 'text?' }],
   historyCoverage: [{ categoryId: 'text', period: { start: 'text', end: 'text' } }],
-  events: [{ id: 'text', kind: 'text', date: 'date-or-null', amount, state: 'text', salary: 'flag?', required: 'flag?',
-    incomeKind: 'text?', categoryId: 'text?', accountId: 'text?', settled: amount, occurrenceKey: 'text?' }],
+  events: [{ ...eventTemplate, id:'text', date:'date-or-null', settled:amount, occurrenceKey:'text?' }],
   settlements: [{ eventId: 'text', transactionId: 'text', amount }],
   reserves: [{ id: 'text', accountId: 'text', amount, activatedOn: 'text', releasedOn: 'text?', target: 'text', targetId: 'text' }],
   funds: [{ ...baseRecord, kind: 'text' }],
@@ -86,7 +92,7 @@ function decode(shape: Shape, value: unknown, path: string): unknown {
     if (shape === 'date-or-null' && (value === null || typeof value === 'string')) return value;
     return fail('Invalid snapshot field: ' + path);
   }
-  if (value === undefined && /\.(allocations|preferences|allocationReceipts)$/u.test(path)) return undefined;
+  if (value === undefined && /\.(allocations|preferences|allocationReceipts|recurring|automation|notifications)$/u.test(path)) return undefined;
   if (isList(shape)) {
     if (!Array.isArray(value)) fail('Expected snapshot list: ' + path);
     return value.map((item, index) => decode(shape[0], item, path + '[' + index + ']'));
@@ -134,6 +140,17 @@ export function restoreSnapshot(source: string): FinancialSnapshot {
   }
   validateLedger(snapshot.ledger);
   if (snapshot.preferences) validatePreferences(snapshot.preferences);
+  if (snapshot.automation?.notifications) validateNotificationSettings(snapshot.automation.notifications);
+  if (snapshot.automation?.botAccount && !snapshot.ledger.accounts.some(a=>a.id===snapshot.automation?.botAccount)) fail('Unknown Telegram account');
+  const rules = new Set<string>();
+  for (const rule of snapshot.recurring??[]) {
+    if (!rule.name.trim() || rule.name.length>100 || rules.has(rule.id)) fail('Invalid recurring event');
+    rules.add(rule.id);
+    occurrences(rule,{start:rule.anchor,end:addDays(rule.anchor,1)});
+    eventStatus({...rule.template,id:rule.id,date:rule.anchor,settled:0n},snapshot.asOf);
+    if (rule.template.accountId&&!snapshot.ledger.accounts.some(row=>row.id===rule.template.accountId)) fail('Invalid recurring account');
+    if (rule.template.categoryId&&!snapshot.ledger.categories.some(row=>row.id===rule.template.categoryId&&row.direction===(rule.template.kind==='income'?'income':'expense'))) fail('Invalid recurring category');
+  }
   if (snapshot.allocationReceipts) {
     const ids = new Set(snapshot.allocationReceipts.map(row=>row.transactionId));
     const receipts = new Set(snapshot.ledger.transactions.filter(row=>row.revisions.some(v=>v.operation.kind==='income')).map(row=>row.id));
@@ -183,7 +200,7 @@ export function exportJournal(ledger: Ledger): string {
   return '\uFEFF' + ['id,date,kind,amount_minor,account_id,note,to_account_id,category_id,income_kind,source_id,revision', ...rows].join('\r\n') + '\r\n';
 }
 
-function parseCsv(source: string): string[][] {
+export function parseCsv(source: string, delimiter = ','): string[][] {
   if (source.length > exportLimit) fail('CSV exceeds size limit');
   const rows: string[][] = [];
   let row: string[] = [];
@@ -204,7 +221,7 @@ function parseCsv(source: string): string[][] {
       pushField();
       if (row.some(Boolean) || row.length > 1) rows.push(row);
       row = [];
-    } else if (char === ',') pushField();
+    } else if (char === delimiter) pushField();
     else if (char === '"' && !closed && !field) quoted = true;
     else if (closed || char === '"') fail('Unexpected CSV quote');
     else field += char;

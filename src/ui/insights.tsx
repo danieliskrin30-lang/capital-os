@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarDays, ChartNoAxesCombined, CircleAlert, Gauge, Layers3, Plus, Target, TrendingUp, Wallet } from 'lucide-react';
-import { addDays, analytics, balanceSeries, budgetReports, cashFlowSeries, comparePeriods, current, eventStatus, forecast, horizons, monthlyDate, parseKzt, sum, validateBudgets, validateExpensePlans } from '../index.js';
+import { addDays, analytics, balanceSeries, budgetReports, cashFlowSeries, comparePeriods, current, eventStatus, forecast, horizons, monthlyDate, parseKzt, sum, withOccurrences, validateBudgets, validateExpensePlans } from '../index.js';
 import type { Horizon, Period, Scenario } from '../index.js';
 import { incomeNames, money, raw, shortDate, signed, uid } from '../local/data.js';
 import { BalanceChart, FlowChart, SpendingDonut } from './visuals.js';
@@ -14,11 +14,11 @@ const month = (day: string) => day.slice(0, 7) + '-01';
 const periodMonth = (day: string) => ({ start: month(day), end: monthlyDate(month(day), 1) });
 const category = (ctx: Context, id: string | undefined) => ctx.data.ledger.categories.find(item => item.id === id)?.name ?? 'Без категории';
 function calculateForecast(ctx: Context, horizon: Horizon, scenario: Scenario = 'base') {
-  const { asOf, ledger, events, reserves, expensePlans, historyCoverage, goals, funds, contributions } = ctx.data;
+  const { asOf, ledger, events, reserves, expensePlans, historyCoverage, goals, funds, contributions } = withOccurrences(ctx.data,addDays(ctx.data.asOf,horizon));
   return forecast({ asOf, ledger, events, reserves, plans: expensePlans, coverage: historyCoverage, horizon, scenario, goalPlan: { goals, funds, contributions } });
 }
 function eventName(ctx: Context, event: Context['data']['events'][number]) {
-  return event.salary ? 'Зарплата' : event.kind === 'income' && event.incomeKind ? incomeNames[event.incomeKind] : category(ctx, event.categoryId);
+  return event.title ?? (event.salary ? 'Зарплата' : event.kind === 'income' && event.incomeKind ? incomeNames[event.incomeKind] : category(ctx, event.categoryId));
 }
 
 export function Home({ ctx }: { ctx: Context }) {
@@ -27,8 +27,8 @@ export function Home({ ctx }: { ctx: Context }) {
   const projection = calculateForecast(ctx, 30);
   const balance = projection.snapshot;
   const ready = data.ledger.accounts.length > 0;
-  const hasProjection = ready && (data.events.length > 0 || data.expensePlans.length > 0 || data.historyCoverage.length > 0);
-  const upcoming = data.events.filter(event => event.date && event.date >= data.asOf && event.state !== 'cancelled' && eventStatus(event, data.asOf).remaining > 0n)
+  const hasProjection = ready && (data.events.length > 0 || (data.recurring?.length??0)>0 || data.expensePlans.length > 0 || data.historyCoverage.length > 0);
+  const upcoming = withOccurrences(data,addDays(data.asOf,30)).events.filter(event => event.date && event.date >= data.asOf && event.state !== 'cancelled' && eventStatus(event, data.asOf).remaining > 0n)
     .sort((a, b) => a.date!.localeCompare(b.date!)).slice(0, 3);
   const latest = data.ledger.transactions.filter(row => {
     const item = current(row); return !item.void && item.operation.kind !== 'opening' && item.operation.date <= data.asOf;
@@ -75,7 +75,7 @@ export function Home({ ctx }: { ctx: Context }) {
 }
 
 function InsightNav({ ctx, page }: { ctx: Context; page: 'analytics'|'budgets'|'forecast' }) {
-  return <div className="subnav">{([['analytics','Обзор'], ['budgets','Бюджеты'], ['forecast','Прогноз']] as const).map(([id, name]) =>
+  return <div className="subnav">{([['analytics','Обзор'], ['budgets','Бюджеты'], ['forecast','Прогноз'], ['reports','Отчёты']] as const).map(([id, name]) =>
     <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => ctx.go(id)}>{name}</button>)}</div>;
 }
 const ranges = [{ id: 'week', label: '7 дней' }, { id: 'month', label: 'Месяц' }, { id: 'year', label: 'Год' }] as const;

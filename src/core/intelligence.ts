@@ -1,3 +1,4 @@
+import { withOccurrences } from './automation.js';
 import { accounting, active, checkNewReserve } from './accounting.js';
 import { analytics } from './analytics.js';
 import { budgetReports } from './budgets.js';
@@ -55,6 +56,7 @@ function backedFor(data: FinancialSnapshot, targetId: string, coverage = account
 }
 export function dailyLimit(data: FinancialSnapshot) {
   const p=settings(data);
+  data=withOccurrences(data,addDays(data.asOf,p.horizonDays));
   const liquid=accounting(data.ledger,data.asOf,data.reserves);
   const next=data.events.filter(e=>e.kind==='income'&&e.state==='confirmed'&&e.date&&e.date>data.asOf&&e.amount>e.settled)
     .map(e=>e.date!).sort()[0];
@@ -91,7 +93,8 @@ export function incomeProposal(data: FinancialSnapshot,id: string) {
   };
   const p=settings(data);
   const limit=dailyLimit(data);
-  const events=openPayments(data,addDays(data.asOf,limit.days-1)).filter(e=>!e.accountId||e.accountId===acc.id);
+  const horizon=addDays(data.asOf,limit.days-1);
+  const events=openPayments(withOccurrences(data,horizon),horizon).filter(e=>!e.accountId||e.accountId===acc.id);
   const payment=(e:FinancialEvent)=>fill({target:'event',targetId:e.id,
     name:data.ledger.categories.find(v=>v.id===e.categoryId)?.name??'Платёж',amount:max(0n,e.amount-e.settled-backedFor(data,e.id,c.snapshot.coverage))});
   events.filter(e=>e.required).forEach(payment);
@@ -124,13 +127,17 @@ export function allocateIncome(data: FinancialSnapshot,id: string, amounts:Reado
     if(!destination) fail('Получатель резерва недоступен.');
     if(amount===0n) continue;
     if(destination.target==='event'){
-      const event=data.events.find(e=>e.id===targetId)!;
+      const scope=withOccurrences(data,addDays(data.asOf,settings(data).horizonDays));
+      const event=scope.events.find(e=>e.id===targetId)!;
       if(amount>event.amount-event.settled-backedFor(data,targetId)) fail('Резерв превышает остаток платежа.');
     }
     const item:Reserve={id:'allocate:'+id+':'+targetId,accountId:p.accountId,target:destination.target,targetId,amount,activatedOn:data.asOf};
     checkNewReserve(data.ledger,data.asOf,reserves,item);reserves.push(item);
   }
-  return {...data,reserves,allocationReceipts:[...(data.allocationReceipts??[]),{transactionId:id}]};
+  const records=withOccurrences(data,addDays(data.asOf,settings(data).horizonDays)).events
+    .filter(event=>reserves.some(row=>row.target==='event'&&row.targetId===event.id));
+  const events=[...data.events,...records.filter(event=>!data.events.some(stored=>stored.id===event.id))];
+  return {...data,events,reserves,allocationReceipts:[...(data.allocationReceipts??[]),{transactionId:id}]};
 }
 
 export const horizonsMonths=[1,3,6,12,36,60,120] as const;
@@ -143,6 +150,7 @@ export function modelCapital(data:FinancialSnapshot, input:{monthlyIncome:bigint
   const rows=[];
   let low=balance;
   const outstanding=sum(c.snapshot.liabilities.values());
+  data=withOccurrences(data,monthlyDate(data.asOf,input.months));
   const payments=openPayments(data,monthlyDate(data.asOf,input.months));
   const datedIncome=data.events.filter(e=>e.kind==='income'&&e.state!=='cancelled'&&e.date&&e.date>=data.asOf&&e.amount>e.settled);
   for(let i=1;i<=input.months;i++){
@@ -169,7 +177,7 @@ export function modelCapital(data:FinancialSnapshot, input:{monthlyIncome:bigint
     balance+=income-expense+reserved; equity+=income-expense;
     low=min(low,balance);
     const savings=min(max(0n,balance),requested);
-    balance-=savings;earmarked+=savings; 
+    balance-=savings;earmarked+=savings;
     rows.push({day:end,balance,capital:equity,committed:earmarked,scheduledPayments:known,scheduledIncome:scheduled});
   }
   const plannedGoals=c.goals.map(g=>{

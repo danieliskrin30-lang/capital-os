@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays, Flag, Landmark, Layers3, Plus, Shield, Target, Wallet } from 'lucide-react';
-import { addDays, applySettlements, capital, checkNewReserve, eventStatus, parseKzt, positive } from '../index.js';
-import type { FinancialEvent, Fund, IncomeKind, Reserve } from '../index.js';
+import { addDays, applySettlements, capital, checkNewReserve, eventStatus, parseKzt, positive, reserveAfterPayment, withOccurrences } from '../index.js';
+import type { FinancialEvent, Fund, IncomeKind, RecurringEvent, Reserve } from '../index.js';
 import { incomeNames, money, post, raw, shortDate, signed, uid } from '../local/data.js';
 import { Empty, Field, Form, LinkButton, Meter, Row, Section, Tabs, Title, option, percentage, value } from './kit.js';
 import type { Context } from './kit.js';
@@ -113,22 +113,32 @@ export function Goals({ ctx }: { ctx: Context }) {
 
 function eventForm(ctx: Context) { ctx.show(<EventForm ctx={ctx}/>); }
 function EventForm({ ctx }: { ctx: Context }) {
-  const [kind, setKind] = useState<'income'|'payment'>('payment');
+  const [kind, setKind] = useState<'income'|'payment'|'reminder'>('payment');
   return <Form title="Новое событие" onSubmit={async form => {
-    const event: FinancialEvent = { id: uid(), kind, amount: positive(parseKzt(value(form,'amount'))), date: value(form,'date') || null,
+    const event: FinancialEvent = { id: uid(), kind, amount: kind==='reminder'?0n:positive(parseKzt(value(form,'amount'))), title:value(form,'title')||undefined, date: value(form,'date') || null,
       state: form.has('confirmed') ? 'confirmed' : 'planned', settled: 0n, required: kind === 'payment' && form.has('required'),
       incomeKind: kind === 'income' ? value(form,'income') as IncomeKind : undefined,
       categoryId: kind === 'payment' ? value(form,'category') : undefined, salary: kind === 'income' && value(form,'income') === 'earned' && form.has('salary') };
     eventStatus(event, ctx.data.asOf);
-    await ctx.mutate(data => ({ ...data, events: [...data.events, event] })); ctx.close();
+    const cadence=value(form,'cadence');
+    await ctx.mutate(data => {
+      if(!cadence)return {...data,events:[...data.events,event]};
+      if(!event.date||!event.title) throw new Error('Для повторения укажи дату и название.');
+      const rule:RecurringEvent={id:event.id,name:event.title,anchor:event.date,end:value(form,'end')||undefined,interval:1,
+        cadence:cadence as RecurringEvent['cadence'],template:{...event}};
+      return {...data,recurring:[...(data.recurring??[]),rule]};
+    }); ctx.close();
   }}>
-    <Tabs items={[{id:'payment',label:'Платёж'},{id:'income',label:'Поступление'}]} value={kind} pick={setKind} label="Тип события"/>
-    <Field title="Сумма"><input required inputMode="decimal" name="amount"/></Field>
-    <Field title={kind === 'income' ? 'Дата · необязательно' : 'Дата'}><input name="date" type="date" required={kind === 'payment'}/></Field>
+    <Tabs items={[{id:'payment',label:'Платёж'},{id:'income',label:'Поступление'},{id:'reminder',label:'Напоминание'}]} value={kind} pick={setKind} label="Тип события"/>
+    <Field title="Название"><input name="title" maxLength={100} placeholder="Например, аренда или подписка"/></Field>
+    {kind!=='reminder'&&<Field title="Сумма"><input required inputMode="decimal" name="amount"/></Field>}
+    <Field title={kind === 'income' ? 'Дата · необязательно' : 'Дата'}><input name="date" type="date" required={kind !== 'income'}/></Field>
+    <Field title="Повторять"><select name="cadence">{option('','Разовое событие')}{option('day','Ежедневно')}{option('week','Еженедельно')}{option('month','Ежемесячно')}{option('year','Ежегодно')}</select></Field>
+    <Field title="Повторять до · необязательно"><input name="end" type="date"/></Field>
     {kind === 'payment' ? <><Field title="Категория"><select name="category" required>{ctx.data.ledger.categories.filter(row => row.direction === 'expense' && !row.archived).map(row => option(row.id,row.name))}</select></Field>
-      <label className="check"><input name="required" type="checkbox" defaultChecked/>Обязательный платёж</label></> :
+      <label className="check"><input name="required" type="checkbox" defaultChecked/>Обязательный платёж</label></> : kind==='income' ?
       <><Field title="Тип поступления"><select name="income">{Object.entries(incomeNames).map(([id,name]) => option(id,name))}</select></Field>
-        <label className="check"><input name="salary" type="checkbox"/>Зарплата</label></>}
+        <label className="check"><input name="salary" type="checkbox"/>Зарплата</label></>:null}
     <label className="check"><input name="confirmed" type="checkbox"/>Дата или сумма подтверждены</label>
   </Form>;
 }
@@ -139,15 +149,15 @@ function settlementForm(ctx: Context, event: FinancialEvent) {
     const day = value(form,'date');
     const id = uid();
     await ctx.mutate(data => {
-      const current = data.events.find(item => item.id === event.id);
+      const current = data.events.find(item => item.id === event.id) ?? (event.date?withOccurrences(data,event.date,event.date).events.find(item=>item.id===event.id):undefined);
       if (!current || current.state === 'cancelled' || amount > eventStatus(current, data.asOf).remaining) throw new Error('Сумма больше доступного остатка события.');
       const next = post(data, current.kind === 'income' ? { kind: 'income', amount, accountId, date: day, incomeKind: current.incomeKind! } :
         { kind: 'expense', amount, accountId, date: day, categoryId: current.categoryId!, scheduledEventId: event.id, essential: current.required }, id, id);
       const settlements = [...data.settlements, { eventId: event.id, transactionId: id, amount }];
-      const events = applySettlements(data.events, settlements, next.ledger, data.asOf);
-      const closed = events.find(item => item.id === event.id)?.settled === current.amount;
-      const reserves = closed ? data.reserves.map(item => item.target === 'event' && item.targetId === event.id && !item.releasedOn
-        ? { ...item, releasedOn: data.asOf } : item) : data.reserves;
+      const stored=data.events.some(item=>item.id===current.id)?data.events:[...data.events,current];
+      const events=applySettlements(stored,settlements,next.ledger,data.asOf);
+      const settled=events.find(item=>item.id===event.id)!;
+      const reserves=settled.kind==='payment'?reserveAfterPayment(data,settled,amount):data.reserves;
       return { ...next, settlements, events, reserves };
     });
     ctx.close(); ctx.notify('Операция проведена');
@@ -159,7 +169,7 @@ function settlementForm(ctx: Context, event: FinancialEvent) {
 }
 const statusNames = { planned: 'Запланировано', confirmed: 'Подтверждено', cancelled: 'Отменено', settled: 'Проведено', delayed: 'Просрочено' };
 export function Planning({ ctx }: { ctx: Context }) {
-  const sorted = [...ctx.data.events].sort((a,b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+
   const [view, setView] = useState<'calendar'|'list'>('calendar');
   const [selected, select] = useState<string>();
   const first = ctx.data.asOf.slice(0,7) + '-01';
@@ -171,20 +181,23 @@ export function Planning({ ctx }: { ctx: Context }) {
   end.setUTCMonth(end.getUTCMonth() + 1);
   const length = Math.round((end.getTime() - start.getTime()) / 86400000);
   const days = Array.from({length}, (_,index) => addDays(monthStart,index));
+  const rangeStart=view==='list'?addDays(ctx.data.asOf,-31):monthStart;
+  const rangeEnd=view==='list'?addDays(ctx.data.asOf,90):addDays(monthStart,length-1);
+  const sorted=withOccurrences(ctx.data,rangeEnd,rangeStart).events.sort((a,b)=>(a.date??'9999').localeCompare(b.date??'9999'));
   const eventsFor = (events: FinancialEvent[]) => events.length ? events.map(event => {
     const status = eventStatus(event, ctx.data.asOf);
-    const title = event.salary ? 'Зарплата' : event.kind === 'income' && event.incomeKind ? incomeNames[event.incomeKind] :
-      ctx.data.ledger.categories.find(row => row.id === event.categoryId)?.name ?? 'Платёж';
+    const title = event.title || (event.kind==='reminder'?'Напоминание':event.salary ? 'Зарплата' : event.kind === 'income' && event.incomeKind ? incomeNames[event.incomeKind] :
+      ctx.data.ledger.categories.find(row => row.id === event.categoryId)?.name ?? 'Платёж');
     return <Row key={event.id} {...eventIdentity(event)} title={title}
       detail={eventDirection(event) + ' · ' + (event.date ? shortDate(event.date) + ' · ' : '') + statusNames[status.status]}
-      right={<strong className={'event-amount ' + eventIdentity(event).tone}>{signed(event.kind === 'payment' ? -status.remaining : status.remaining)}</strong>}
+      right={event.kind!=='reminder'&&<strong className={'event-amount ' + eventIdentity(event).tone}>{signed(event.kind === 'payment' ? -status.remaining : status.remaining)}</strong>}
       onClick={() => ctx.show(<div className="detail"><h2>{title}</h2><p>{statusNames[status.status]}</p>
         <div className="detail-value">{money(status.remaining)}</div>{event.settled > 0n && <p>Проведено {money(event.settled)}</p>}
         {status.remaining > 0n && status.status !== 'cancelled' && ctx.data.ledger.accounts.some(item => !item.archived && (!event.accountId || item.id === event.accountId)) &&
           <button className="button primary" onClick={() => settlementForm(ctx,event)}>Провести операцию</button>}
         {status.remaining > 0n && status.status !== 'cancelled' && <button className="button danger" onClick={() => ctx.show(<Form title="Отменить остаток события?"
           submit="Отменить событие" onSubmit={async () => { await ctx.mutate(data => ({ ...data,
-            events: data.events.map(item => item.id === event.id ? { ...item, state: 'cancelled' } : item),
+            events: [...data.events.filter(item=>item.id!==event.id),{...event,state:'cancelled'}],
             reserves: data.reserves.map(item => item.target === 'event' && item.targetId === event.id && !item.releasedOn ? { ...item, releasedOn: data.asOf } : item),
           })); ctx.close(); }}/>)}>
           Отменить событие</button>}
@@ -193,6 +206,13 @@ export function Planning({ ctx }: { ctx: Context }) {
   return <><Title label="Планирование" detail="Календарь платежей и ожидаемых поступлений" action={<button className="button primary" onClick={() => eventForm(ctx)}><Plus size={18}/> Событие</button>}/><Nav ctx={ctx} page="planning"/>
     <Tabs items={[{id:'calendar',label:'Календарь'},{id:'list',label:'Список'}]} value={view} pick={setView} label="Вид планирования"/>
     <div className="content-grid">
+      {!!ctx.data.recurring?.length&&<Section title="Регулярные правила">
+        {ctx.data.recurring.map(rule=><Row key={rule.id} icon={CalendarDays} title={rule.name}
+          detail={rule.end?'До '+shortDate(rule.end):{day:'Ежедневно',week:'Еженедельно',month:'Ежемесячно',year:'Ежегодно'}[rule.cadence]}
+          onClick={()=>ctx.show(<Form title="Завершить повторение?" text="Созданные и проведённые события сохранятся." submit="Завершить" onSubmit={async()=>{
+            await ctx.mutate(data=>({...data,recurring:data.recurring?.filter(item=>item.id!==rule.id)}));ctx.close();
+          }}/>)}/>)}
+      </Section>}
       {view === 'calendar' && <Section title="Календарь"><div className="month-control"><button className="icon-button" aria-label="Предыдущий месяц" onClick={() => {setOffset(offset - 1);select(undefined);}}>‹</button>
         <strong>{new Intl.DateTimeFormat('ru',{month:'long',year:'numeric',timeZone:'UTC'}).format(start)}</strong>
         <button className="icon-button" aria-label="Следующий месяц" onClick={() => {setOffset(offset + 1);select(undefined);}}>›</button></div>

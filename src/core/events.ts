@@ -52,7 +52,7 @@ export interface Recurrence {
   id: string;
   anchor: LocalDate;
   interval: number;
-  cadence: 'week' | 'month' | 'year';
+  cadence: 'day' | 'week' | 'month' | 'year';
   end?: LocalDate;
 }
 
@@ -60,7 +60,7 @@ export function occurrences(rule: Recurrence, range: Period, overrides: Readonly
   period(range);
   date(rule.anchor);
   if (rule.end) date(rule.end);
-  if (!rule.id || !['week', 'month', 'year'].includes(rule.cadence) ||
+  if (!rule.id || !['day', 'week', 'month', 'year'].includes(rule.cadence) ||
     !Number.isSafeInteger(rule.interval) || rule.interval < 1 || rule.interval > 120 ||
     (rule.end && rule.end < rule.anchor)) fail('Invalid recurrence');
   const last = [...overrides.keys(), range.end].sort().at(-1)!;
@@ -68,8 +68,8 @@ export function occurrences(rule: Recurrence, range: Period, overrides: Readonly
   if (last > rule.anchor && daysBetween(rule.anchor, last) > 36_600) fail('Recurrence range too large');
   const results = [];
   for (let index = 0; ; index += 1) {
-    const nominal = rule.cadence === 'week'
-      ? addDays(rule.anchor, index * 7 * rule.interval)
+    const nominal = rule.cadence === 'week' || rule.cadence === 'day'
+      ? addDays(rule.anchor, index * (rule.cadence==='week'?7:1) * rule.interval)
       : monthlyDate(rule.anchor, index * rule.interval * (rule.cadence === 'year' ? 12 : 1));
     if (nominal > last || (rule.end && nominal > rule.end)) break;
     const effective = overrides.has(nominal) ? overrides.get(nominal) : nominal;

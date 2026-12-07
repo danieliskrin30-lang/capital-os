@@ -114,7 +114,7 @@ test('moves money between accounts, then imports and restores a history snapshot
   await dialog.getByRole('button',{name:'Проверить файл'}).click();
   await dialog.getByLabel('Классификация строки 1').selectOption('gift');
   await dialog.getByRole('button',{name:'Импортировать выбранные'}).click();
-  await expect(page.getByText('Импорт завершён')).toBeVisible();
+  await expect(page.getByText('Импорт завершён', { exact:false })).toBeVisible();
   await page.goto('/#home');
   await expect(page.locator('.hero-amount')).toHaveText(/726\s910 ₸/);
   await page.goto('/#settings');

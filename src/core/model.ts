@@ -61,5 +61,6 @@ export interface FinancialEvent {
   accountId?: string;
   settled: Money;
   occurrenceKey?: string;
+  title?: string;
 }
 export interface SettlementLink { eventId: string; transactionId: string; amount: Money }
